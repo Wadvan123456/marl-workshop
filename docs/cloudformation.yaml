@@ -1,0 +1,99 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: MARL workshop full infra (S3, SQS, EC2 with UserData, IAM).
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Name of an existing EC2 KeyPair to enable SSH access to the instance
+  RepoUrl:
+    Type: String
+    Default: https://github.com/yourname/marl-workshop.git
+    Description: Public git repo URL containing workshop code (must be public)
+  InstanceType:
+    Type: String
+    Default: t3.medium
+    Description: EC2 instance type for simulation/worker
+  SSHLocation:
+    Type: String
+    Default: 0.0.0.0/0
+    Description: The IP address range that can be used to SSH to the EC2 instances
+
+Resources:
+  WorkshopS3Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-marl-bucket-${AWS::Region}-${AWS::AccountId}"
+
+  WorkshopTaskQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-marl-queue"
+
+  WorkshopSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow SSH access
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref SSHLocation
+
+  EC2InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: [ec2.amazonaws.com]
+            Action: ['sts:AssumeRole']
+      Path: /
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonS3FullAccess
+        - arn:aws:iam::aws:policy/AmazonSQSFullAccess
+
+  EC2InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref EC2InstanceRole]
+
+  WorkshopInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyName
+      SecurityGroupIds: [!Ref WorkshopSecurityGroup]
+      IamInstanceProfile: !Ref EC2InstanceProfile
+      ImageId: ami-0c2b8ca1dad447f8a # Amazon Linux 2 (may vary by region) - replace if needed
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash -ex
+          yum update -y || apt-get update -y
+          # install git, python3, pip
+          yum install -y git python3 python3-devel python3-pip || (apt-get install -y git python3 python3-dev python3-pip)
+          cd /home/ec2-user
+          git clone ${RepoUrl} workshop || (cd /home/ubuntu && git clone ${RepoUrl} workshop)
+          cd workshop
+          python3 -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then
+            pip3 install -r requirements.txt --user || pip3 install -r requirements.txt
+          fi
+          # run worker and simulation as background nohup processes (simple)
+          nohup python3 src/simulation_server.py > /var/log/simulation_server.log 2>&1 &
+          nohup python3 src/worker_train.py > /var/log/worker_train.log 2>&1 &
+
+Outputs:
+  S3BucketName:
+    Description: S3 bucket for checkpoints
+    Value: !Ref WorkshopS3Bucket
+  QueueUrl:
+    Description: SQS queue URL
+    Value: !GetAtt WorkshopTaskQueue.QueueUrl
+  InstancePublicIP:
+    Description: Public IP of EC2 instance
+    Value: !GetAtt WorkshopInstance.PublicIp
+  SSHCommand:
+    Description: Example SSH command
+    Value: !Sub "ssh -i <path-to-key.pem> ec2-user@${WorkshopInstance.PublicIp}"

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Workshop MARL — Reinforcement Learning Platform with Multi-Agent Systems</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="header">
+    <div class="container">
+      <h1>Workshop: Reinforcement Learning Platform với Multi-Agent Systems</h1>
+      <div class="nav small">
+        <a href="step1_setup.html">Setup</a>
+        <a href="step2_deploy.html">Deploy</a>
+        <a href="step3_run.html">Run</a>
+        <a href="cloudformation.yaml">cloudformation.yaml</a>
+      </div>
+    </div>
+  </div>
+  <div class="container">
+    <div class="card">
+      <h2>Nút Launch Stack</h2>
+      <p>Bấm vào <strong>Launch Stack</strong> để mở trang CloudFormation console với template đã upload lên S3. <br>
+      <strong>Trước khi bấm:</strong> hãy upload file <code>cloudformation.yaml</code> lên S3 hoặc sử dụng đường dẫn raw GitHub (public).</p>
+      <p>
+        <a class="button" id="launch-link" href="https://console.aws.amazon.com/cloudformation/home#/stacks/new?stackName=marl-workshop&templateURL=<TEMPLATE_URL>" target="_blank">Launch Stack on AWS</a>
+        &nbsp;
+        <a class="button" href="cloudformation.yaml" target="_blank" style="background:#10b981">Download CloudFormation</a>
+      </p>
+      <p class="note">Thay thế <code>&lt;TEMPLATE_URL&gt;</code> bằng URL tới file CloudFormation công khai (ví dụ: <code>https://s3.amazonaws.com/your-bucket/cloudformation.yaml</code> hoặc raw GitHub url).</p>
+    </div>
+
+    <div class="card">
+      <h2>Tổng quan</h2>
+      <p>Template này có:</p>
+      <ul>
+        <li>S3 Bucket (để lưu checkpoints)</li>
+        <li>SQS Queue (task queue)</li>
+        <li>EC2 instance (Simulation + Worker run via UserData)</li>
+        <li>IAM InstanceProfile với quyền S3 & SQS</li>
+        <li>Tùy chọn: ElastiCache Redis (bật nếu muốn)</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Quickstart</h2>
+      <ol>
+        <li>Upload <code>cloudformation.yaml</code> lên S3 (public-read) hoặc push repo lên GitHub public.</li>
+        <li>Chỉnh link <code>&lt;TEMPLATE_URL&gt;</code> ở nút Launch Stack thành URL file trên S3/raw GitHub.</li>
+        <li>Bấm <strong>Launch Stack</strong> → điền các tham số (KeyName, RepoUrl, BucketName, QueueName...)</li>
+        <li>Sau stack hoàn thành, SSH vào EC2 (public ip in Outputs), mọi thứ sẽ tự khởi chạy.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>Files</h2>
+      <ul>
+        <li><a href="cloudformation.yaml">cloudformation.yaml</a> (CloudFormation với UserData)</li>
+        <li><a href="src/simulation_server.py">src/simulation_server.py</a></li>
+        <li><a href="src/worker_train.py">src/worker_train.py</a></li>
+        <li><a href="deploy_instructions.md">deploy_instructions.md</a></li>
+      </ul>
+    </div>
+
+    <div class="footer">
+      <p>Muốn mình upload CloudFormation lên S3 cho bạn? Mình sẽ cung cấp lệnh `aws s3 cp` để bạn chạy — mình không có quyền upload vào tài khoản AWS của bạn.</p>
+    </div>
+  </div>
+</body>
+</html>
